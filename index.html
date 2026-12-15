@@ -393,36 +393,35 @@ function frame(now) {
   ctx.globalCompositeOperation = "source-over";
   photoA += ((m === "scatter" ? 1 : 0) - photoA) * 0.05;
   if (photoA > 0.01) {
-    // Mỗi ảnh bay lộn xộn theo quỹ đạo 3D riêng (tốc độ, chiều quay, độ cao, độ nghiêng ngẫu nhiên),
-    // nhưng biên độ được tính theo kích thước màn hình nên ảnh không bao giờ tràn ra ngoài.
-    const top = 64, bottom = 16;
+    // Ảnh xếp thành các vòng tròn 3D xoay quanh trục dọc (vòng trên/dưới quay ngược chiều nhau).
+    // Bán kính vòng tự tính theo chiều rộng màn hình nên ảnh không bao giờ tràn ra ngoài.
+    const n = photos.length;
+    const portrait = H > W;
+    const rows = Math.max(1, Math.min(portrait ? 3 : 2, Math.ceil(n / (portrait ? 3 : 4))));
+    const perRow = Math.ceil(n / rows);
+    const top = 64, cellH = (H - top - 20) / rows;
     const spread = 0.3 + 0.7 * photoA;                 // bay ra từ giữa
     const list = photos.map((ph, i) => {
-      const q = ph.q || (ph.q = {
-        spd: rand(0.25, 0.7) * (Math.random() < 0.5 ? -1 : 1), a0: rand(0, 6.28),
-        rx: rand(0.45, 1), fy: rand(0.15, 0.4), py: rand(0, 6.28), fy2: rand(0.5, 1.1),
-        fr: rand(0.3, 0.9), pr: rand(0, 6.28), tilt: rand(0.15, 0.4),
-      });
+      const row = Math.floor(i / perRow), j = i % perRow;
+      const inRow = Math.min(perRow, n - row * perRow);
       const ar = (ph.img.height / ph.img.width) || 1.2;
-      const baseW = Math.min((H - top - bottom) * 0.26 / ar, W * 0.34, unit * 0.4) / 1.25;
-      const halfH = baseW * 1.25 * ar / 2 + 8;
-      const ang = q.a0 + t * q.spd;
+      const baseW = Math.min(cellH * 0.62 / ar, W * 0.34, unit * 0.4) / 1.25;
+      const radius = Math.max(0, W / 2 - baseW * 1.25 / 2 - 12);
+      const ang = t * 0.35 * (row % 2 ? -1 : 1) + (j / inRow) * Math.PI * 2 + row * 0.6;
       const z = Math.cos(ang);                          // 1 = phía trước, -1 = phía sau
       const sc = 1 + 0.25 * z;                          // gần to, xa nhỏ
-      const radius = Math.max(0, W / 2 - baseW * 1.25 / 2 - 12) * q.rx;
-      const midY = (top + H - bottom) / 2, rangeY = Math.max(0, (H - top - bottom) / 2 - halfH);
       const gx = W / 2 + Math.sin(ang) * radius;
-      const gy = midY + rangeY * (0.75 * Math.sin(t * q.fy + q.py) + 0.25 * Math.sin(t * q.fy2 + q.py * 2));
-      return { ph, i, ar, baseW, q, turn: 0.55 + 0.45 * Math.abs(z),
+      const gy = top + (row + 0.5) * cellH + Math.sin(t * 0.8 + i) * cellH * 0.03;
+      return { ph, i, ar, baseW, turn: 0.55 + 0.45 * Math.abs(z),
                pr: [W / 2 + (gx - W / 2) * spread, H / 2 + (gy - H / 2) * spread, sc, z] };
     }).sort((a, b) => a.pr[3] - b.pr[3]);
     photoHits = [];
-    for (const { ph, i, pr, ar, baseW, turn, q } of list) {
+    for (const { ph, i, pr, ar, baseW, turn } of list) {
       const [x, y, s, z] = pr;
       const w = baseW * s * turn, h = baseW * s * ar;
       ctx.save();
       ctx.globalAlpha = photoA * (0.6 + 0.4 * (z + 1) / 2);
-      ctx.translate(x, y); ctx.rotate(Math.sin(t * q.fr + q.pr) * q.tilt);
+      ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.5 + i) * 0.12 + ph.spin * 0.3);
       ctx.shadowColor = "rgba(255,190,60,.8)"; ctx.shadowBlur = 18;
       ctx.fillStyle = "#e9b949";
       const b = Math.max(3, w * 0.06);
