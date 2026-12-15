@@ -10,6 +10,8 @@ Viết bằng HTML + CSS + JavaScript thuần, gói gọn trong **một file `in
 - Nút 🎵 ở góc dưới bên phải để bật/tắt nhạc.
 
 ## Chạm vào cây thông
+**Vuốt** (kéo) trên màn hình để xoay cây/ảnh/trái tim theo ý muốn: kéo ngang để quay, kéo dọc để nghiêng. Thả tay ra vẫn quay tiếp theo đà.
+
 Mỗi lần chạm chuyển sang cảnh tiếp theo:
 1. 🎄 Cây thông
 2. ✨ Hạt sáng bung ra khắp màn hình, ảnh kỷ niệm khung vàng bay lơ lửng
