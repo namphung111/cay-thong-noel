@@ -393,15 +393,25 @@ function frame(now) {
   ctx.globalCompositeOperation = "source-over";
   photoA += ((m === "scatter" ? 1 : 0) - photoA) * 0.05;
   if (photoA > 0.01) {
+    // Xếp ảnh theo lưới vừa khít màn hình (dọc hay ngang đều không bị tràn)
+    const n = photos.length;
+    const cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * W / H))));
+    const rows = Math.ceil(n / cols);
+    const top = 64, left = 10, cellW = (W - 20) / cols, cellH = (H - top - 16) / rows;
+    const spread = 0.3 + 0.7 * photoA;                 // bay ra từ giữa
     const list = photos.map((ph, i) => {
-      const bob = Math.sin(t * 0.8 + i) * 0.04;
-      const spread = 0.3 + 0.7 * photoA;               // bay ra từ giữa
-      return { ph, i, pr: project(ph.home[0] * spread, ph.home[1] * spread + bob, ph.home[2] * spread) };
+      const row = Math.floor(i / cols), col = i % cols;
+      const inRow = Math.min(cols, n - row * cols);
+      const gx = left + (col + 0.5 + (cols - inRow) / 2) * cellW + ph.home[0] * cellW * 0.06;
+      const gy = top + (row + 0.5) * cellH + ph.home[1] * cellH * 0.06 + Math.sin(t * 0.8 + i) * cellH * 0.03;
+      const z = ph.home[2];
+      return { ph, i, pr: [W / 2 + (gx - W / 2) * spread, H / 2 + (gy - H / 2) * spread, 1 + z * 0.05 + Math.sin(t * 0.6 + i) * 0.03, z] };
     }).sort((a, b) => a.pr[3] - b.pr[3]);
     photoHits = [];
     for (const { ph, i, pr } of list) {
       const [x, y, s, z] = pr;
-      const w = unit * 0.16 * s, h = w * (ph.img.height / ph.img.width || 1.2);
+      const ar = (ph.img.height / ph.img.width) || 1.2;
+      const w = Math.min(cellW * 0.7, cellH * 0.7 / ar, unit * 0.45) * s, h = w * ar;
       ctx.save();
       ctx.globalAlpha = photoA * Math.min(1, 0.55 + 0.5 * (z + 0.5));
       ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.5 + i) * 0.12 + ph.spin * 0.3);
