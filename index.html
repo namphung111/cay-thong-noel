@@ -393,27 +393,34 @@ function frame(now) {
   ctx.globalCompositeOperation = "source-over";
   photoA += ((m === "scatter" ? 1 : 0) - photoA) * 0.05;
   if (photoA > 0.01) {
-    // Xếp ảnh theo lưới vừa khít màn hình (dọc hay ngang đều không bị tràn)
+    // Ảnh xếp thành các vòng tròn 3D xoay quanh trục dọc (vòng trên/dưới quay ngược chiều nhau).
+    // Bán kính vòng tự tính theo chiều rộng màn hình nên ảnh không bao giờ tràn ra ngoài.
     const n = photos.length;
-    const cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * W / H))));
-    const rows = Math.ceil(n / cols);
-    const top = 64, left = 10, cellW = (W - 20) / cols, cellH = (H - top - 16) / rows;
+    const portrait = H > W;
+    const rows = Math.max(1, Math.min(portrait ? 3 : 2, Math.ceil(n / (portrait ? 3 : 4))));
+    const perRow = Math.ceil(n / rows);
+    const top = 64, cellH = (H - top - 20) / rows;
     const spread = 0.3 + 0.7 * photoA;                 // bay ra từ giữa
     const list = photos.map((ph, i) => {
-      const row = Math.floor(i / cols), col = i % cols;
-      const inRow = Math.min(cols, n - row * cols);
-      const gx = left + (col + 0.5 + (cols - inRow) / 2) * cellW + ph.home[0] * cellW * 0.06;
-      const gy = top + (row + 0.5) * cellH + ph.home[1] * cellH * 0.06 + Math.sin(t * 0.8 + i) * cellH * 0.03;
-      const z = ph.home[2];
-      return { ph, i, pr: [W / 2 + (gx - W / 2) * spread, H / 2 + (gy - H / 2) * spread, 1 + z * 0.05 + Math.sin(t * 0.6 + i) * 0.03, z] };
+      const row = Math.floor(i / perRow), j = i % perRow;
+      const inRow = Math.min(perRow, n - row * perRow);
+      const ar = (ph.img.height / ph.img.width) || 1.2;
+      const baseW = Math.min(cellH * 0.62 / ar, W * 0.34, unit * 0.4) / 1.25;
+      const radius = Math.max(0, W / 2 - baseW * 1.25 / 2 - 12);
+      const ang = t * 0.35 * (row % 2 ? -1 : 1) + (j / inRow) * Math.PI * 2 + row * 0.6;
+      const z = Math.cos(ang);                          // 1 = phía trước, -1 = phía sau
+      const sc = 1 + 0.25 * z;                          // gần to, xa nhỏ
+      const gx = W / 2 + Math.sin(ang) * radius;
+      const gy = top + (row + 0.5) * cellH + Math.sin(t * 0.8 + i) * cellH * 0.03;
+      return { ph, i, ar, baseW, turn: 0.55 + 0.45 * Math.abs(z),
+               pr: [W / 2 + (gx - W / 2) * spread, H / 2 + (gy - H / 2) * spread, sc, z] };
     }).sort((a, b) => a.pr[3] - b.pr[3]);
     photoHits = [];
-    for (const { ph, i, pr } of list) {
+    for (const { ph, i, pr, ar, baseW, turn } of list) {
       const [x, y, s, z] = pr;
-      const ar = (ph.img.height / ph.img.width) || 1.2;
-      const w = Math.min(cellW * 0.7, cellH * 0.7 / ar, unit * 0.45) * s, h = w * ar;
+      const w = baseW * s * turn, h = baseW * s * ar;
       ctx.save();
-      ctx.globalAlpha = photoA * Math.min(1, 0.55 + 0.5 * (z + 0.5));
+      ctx.globalAlpha = photoA * (0.6 + 0.4 * (z + 1) / 2);
       ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.5 + i) * 0.12 + ph.spin * 0.3);
       ctx.shadowColor = "rgba(255,190,60,.8)"; ctx.shadowBlur = 18;
       ctx.fillStyle = "#e9b949";
