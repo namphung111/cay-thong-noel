@@ -120,6 +120,7 @@
   #maker button:disabled { opacity: .5; }
   #mkMsg { min-height: 1.2em; margin: 10px 0 0; font-size: .9rem; color: #ffb3b3; }
   #mkResult p { margin: 14px 0 0; }
+  #mkPreview { margin: 6px 0 0; font-size: .8rem; opacity: .75; word-break: break-all; }
   body.started #start { opacity: 0; pointer-events: none; }
   @keyframes bounce { 50% { transform: translateY(-14px) rotate(-6deg); } }
 
@@ -177,6 +178,10 @@
     <label>Chữ trên trái tim
       <input id="mkLove" maxlength="40" placeholder="I LOVE YOU 💗" />
     </label>
+    <label>Tên link (không bắt buộc)
+      <input id="mkSlug" maxlength="40" placeholder="vd: minh-anh" autocapitalize="off" autocomplete="off" />
+    </label>
+    <p id="mkPreview"></p>
     <p id="mkMsg"></p>
     <div class="row">
       <button id="mkCancel" class="ghost">Đóng</button>
@@ -713,10 +718,40 @@ mkFiles.addEventListener("change", async () => {
   mkFiles.value = "";
 });
 
+// Tên link: tự bỏ dấu tiếng Việt, đổi khoảng trắng thành gạch ngang (vd "Minh Anh" -> "minh-anh")
+const mkSlug = document.getElementById("mkSlug"), mkPreview = document.getElementById("mkPreview");
+const baseUrl = location.origin + location.pathname;
+function toSlug(t) {
+  return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "d")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
+}
+function showPreview() {
+  const sl = toSlug(mkSlug.value);
+  mkPreview.textContent = sl ? `Link sẽ là: ${baseUrl}?c=${sl}` : "Để trống thì trang tự tạo tên link ngẫu nhiên.";
+}
+mkSlug.addEventListener("input", showPreview); showPreview();
+async function rpc(name, body) {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${name}`, {
+    method: "POST", headers: { ...SB_HEAD, "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((data && data.message) || ("HTTP " + r.status));
+  return data;
+}
+
 mkCreate.addEventListener("click", async () => {
   if (!mkPhotos.length) { mkMsg.textContent = "Bạn hãy chọn ít nhất 1 ảnh nhé."; return; }
+  const slug = toSlug(mkSlug.value);
+  if (slug && slug.length < 3) { mkMsg.textContent = "Tên link cần ít nhất 3 ký tự."; return; }
   mkCreate.disabled = true;
   try {
+    if (slug) {
+      mkMsg.textContent = "Đang kiểm tra tên link...";
+      if (!(await rpc("xmas_slug_free", { p_slug: slug }))) {
+        mkMsg.textContent = `Tên link "${slug}" đã có người dùng, bạn chọn tên khác nhé.`;
+        mkCreate.disabled = false; return;
+      }
+    }
     const folder = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
     const paths = [];
     for (let i = 0; i < mkPhotos.length; i++) {
@@ -730,23 +765,22 @@ mkCreate.addEventListener("click", async () => {
       paths.push(path);
     }
     mkMsg.textContent = "Đang tạo link...";
-    const r = await fetch(`${SB_URL}/rest/v1/rpc/create_xmas_card`, {
-      method: "POST", headers: { ...SB_HEAD, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        p_wish: document.getElementById("mkWish").value.trim(),
-        p_love_text: document.getElementById("mkLove").value.trim(),
-        p_photos: paths,
-      }),
+    const id = await rpc("create_xmas_card", {
+      p_wish: document.getElementById("mkWish").value.trim(),
+      p_love_text: document.getElementById("mkLove").value.trim(),
+      p_photos: paths,
+      p_slug: slug || null,
     });
-    const id = await r.json();
-    if (!r.ok || typeof id !== "string") throw new Error("create");
+    if (typeof id !== "string") throw new Error("create");
     const link = location.origin + location.pathname + "?c=" + id;
     document.getElementById("mkLink").value = link;
     document.getElementById("mkOpen").href = link;
     document.getElementById("mkResult").hidden = false;
     mkMsg.textContent = "";
   } catch (err) {
-    mkMsg.textContent = "Có lỗi khi tạo thiệp, bạn kiểm tra mạng rồi thử lại nhé.";
+    mkMsg.textContent = String(err.message).includes("SLUG_TAKEN")
+      ? "Tên link vừa có người lấy mất, bạn chọn tên khác rồi bấm Tạo link lại nhé."
+      : "Có lỗi khi tạo thiệp, bạn kiểm tra mạng rồi thử lại nhé.";
   }
   mkCreate.disabled = false;
 });
