@@ -183,7 +183,7 @@
       <input id="mkLove" maxlength="40" placeholder="I LOVE YOU 💗" />
     </label>
     <label>Tên người nhận
-      <input id="mkSlug" maxlength="40" placeholder="vd: Minh Anh" autocomplete="off" />
+      <input id="mkSlug" maxlength="40" placeholder="vd: Nam" autocomplete="off" />
     </label>
     <p id="mkPreview"></p>
     <p id="mkMsg"></p>
@@ -726,7 +726,7 @@ mkFiles.addEventListener("change", async () => {
   mkFiles.value = "";
 });
 
-// Tên link: tự bỏ dấu tiếng Việt, đổi khoảng trắng thành gạch ngang (vd "Minh Anh" -> "minh-anh")
+// Tên link: tự bỏ dấu tiếng Việt, đổi khoảng trắng thành gạch ngang (vd "nam" -> "nam")
 const mkSlug = document.getElementById("mkSlug"), mkPreview = document.getElementById("mkPreview");
 const baseUrl = location.origin + location.pathname;
 function toSlug(t) {
