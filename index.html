@@ -393,34 +393,33 @@ function frame(now) {
   ctx.globalCompositeOperation = "source-over";
   photoA += ((m === "scatter" ? 1 : 0) - photoA) * 0.05;
   if (photoA > 0.01) {
-    // Ảnh xếp thành các vòng tròn 3D xoay quanh trục dọc (vòng trên/dưới quay ngược chiều nhau).
-    // Bán kính vòng tự tính theo chiều rộng màn hình nên ảnh không bao giờ tràn ra ngoài.
+    // Kiểu v1: ảnh lơ lửng trong không gian 3D và xoay cùng cả cảnh.
+    // Ảnh và khoảng bay được thu nhỏ theo màn hình nên điện thoại vẫn thấy trọn.
     const n = photos.length;
-    const portrait = H > W;
-    const rows = Math.max(1, Math.min(portrait ? 3 : 2, Math.ceil(n / (portrait ? 3 : 4))));
-    const perRow = Math.ceil(n / rows);
-    const top = 64, cellH = (H - top - 20) / rows;
+    const baseW = Math.min(unit * 0.16, W * 0.2, H * 0.14);
+    const top = 64;
+    const ux = Math.min(unit * 0.95, (W / 2 - baseW * 1.3 / 2 - 8) / 1.3);
+    const uy = Math.min(unit * 0.7, (H / 2 - top - baseW * 1.3 * 1.3 / 2) / 1.3);
     const spread = 0.3 + 0.7 * photoA;                 // bay ra từ giữa
     const list = photos.map((ph, i) => {
-      const row = Math.floor(i / perRow), j = i % perRow;
-      const inRow = Math.min(perRow, n - row * perRow);
-      const ar = (ph.img.height / ph.img.width) || 1.2;
-      const baseW = Math.min(cellH * 0.62 / ar, W * 0.34, unit * 0.4) / 1.25;
-      const radius = Math.max(0, W / 2 - baseW * 1.25 / 2 - 12);
-      const ang = t * 0.35 * (row % 2 ? -1 : 1) + (j / inRow) * Math.PI * 2 + row * 0.6;
-      const z = Math.cos(ang);                          // 1 = phía trước, -1 = phía sau
-      const sc = 1 + 0.25 * z;                          // gần to, xa nhỏ
-      const gx = W / 2 + Math.sin(ang) * radius;
-      const gy = top + (row + 0.5) * cellH + Math.sin(t * 0.8 + i) * cellH * 0.03;
-      return { ph, i, ar, baseW, turn: 0.55 + 0.45 * Math.abs(z),
-               pr: [W / 2 + (gx - W / 2) * spread, H / 2 + (gy - H / 2) * spread, sc, z] };
+      // vị trí rải đều quanh trục: mỗi ảnh một hướng, một độ cao khác nhau
+      const v = ph.v1 && ph.v1.n === n ? ph.v1 : (ph.v1 = {
+        n, a: (i / n) * Math.PI * 2 + rand(-0.25, 0.25), r: rand(0.7, 1),
+        y: (((i * 0.618) % 1) * 2 - 1) * rand(0.85, 1),
+      });
+      const hx = Math.cos(v.a) * v.r, hz = Math.sin(v.a) * v.r;
+      const hy = v.y + Math.sin(t * 0.8 + i) * 0.05;
+      const rx = hx * cr - hz * sr, rz = hx * sr + hz * cr;
+      const sc = 1 + rz * 0.3;                          // gần to, xa nhỏ
+      return { ph, i, pr: [cx + rx * sc * ux * spread, cy + hy * sc * uy * spread, sc, rz] };
     }).sort((a, b) => a.pr[3] - b.pr[3]);
     photoHits = [];
-    for (const { ph, i, pr, ar, baseW, turn } of list) {
+    for (const { ph, i, pr } of list) {
       const [x, y, s, z] = pr;
-      const w = baseW * s * turn, h = baseW * s * ar;
+      const ar = (ph.img.height / ph.img.width) || 1.2;
+      const w = baseW * s, h = w * ar;
       ctx.save();
-      ctx.globalAlpha = photoA * (0.6 + 0.4 * (z + 1) / 2);
+      ctx.globalAlpha = photoA * Math.min(1, 0.6 + 0.4 * (z + 1) / 2);
       ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.5 + i) * 0.12 + ph.spin * 0.3);
       ctx.shadowColor = "rgba(255,190,60,.8)"; ctx.shadowBlur = 18;
       ctx.fillStyle = "#e9b949";
