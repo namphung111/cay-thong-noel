@@ -24,6 +24,10 @@
     opacity: 0; transition: opacity 2s ease 3s; pointer-events: none;
   }
   body.started #title, body.started #wish { opacity: 1; }
+  #toName:not(:empty) {
+    display: block; margin-top: 6px; font-size: .55em; letter-spacing: .04em;
+    color: #ffd98a; text-shadow: 0 0 10px rgba(255,190,60,.8);
+  }
   body[data-mode="scatter"] #title, body[data-mode="heart"] #title { opacity: 0; transition-delay: 0s; }
   body[data-mode="scatter"] #wish, body[data-mode="heart"] #wish { opacity: 0; transition-delay: 0s; }
 
@@ -146,7 +150,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="title">MERRY CHRISTMAS</div>
+<div id="title">MERRY CHRISTMAS<span id="toName"></span></div>
 <div id="love"></div>
 <div id="photoBar">
   <button id="pickBtn">📷 Đổi ảnh</button>
@@ -178,8 +182,8 @@
     <label>Chữ trên trái tim
       <input id="mkLove" maxlength="40" placeholder="I LOVE YOU 💗" />
     </label>
-    <label>Tên link (không bắt buộc)
-      <input id="mkSlug" maxlength="40" placeholder="vd: minh-anh" autocapitalize="off" autocomplete="off" />
+    <label>Tên người nhận
+      <input id="mkSlug" maxlength="40" placeholder="vd: Minh Anh" autocomplete="off" />
     </label>
     <p id="mkPreview"></p>
     <p id="mkMsg"></p>
@@ -339,6 +343,10 @@ async function loadCard(id) {
     const c = rows[0];
     if (c.wish) document.getElementById("wish").textContent = c.wish;
     if (c.love_text) document.getElementById("love").textContent = c.love_text;
+    if (c.to_name) {
+      document.getElementById("toName").textContent = c.to_name;
+      document.querySelector("#start p").textContent = `${c.to_name} ơi, có quà cho bạn nè! Chạm để mở quà`;
+    }
     photos.length = 0;
     c.photos.forEach(path => {
       const img = new Image();
@@ -727,7 +735,7 @@ function toSlug(t) {
 }
 function showPreview() {
   const sl = toSlug(mkSlug.value);
-  mkPreview.textContent = sl ? `Link sẽ là: ${baseUrl}?c=${sl}` : "Để trống thì trang tự tạo tên link ngẫu nhiên.";
+  mkPreview.textContent = sl ? `Link sẽ là: ${baseUrl}?c=${sl}` : "Tên sẽ hiện trên thiệp và dùng làm link.";
 }
 mkSlug.addEventListener("input", showPreview); showPreview();
 async function rpc(name, body) {
@@ -741,17 +749,11 @@ async function rpc(name, body) {
 
 mkCreate.addEventListener("click", async () => {
   if (!mkPhotos.length) { mkMsg.textContent = "Bạn hãy chọn ít nhất 1 ảnh nhé."; return; }
-  const slug = toSlug(mkSlug.value);
-  if (slug && slug.length < 3) { mkMsg.textContent = "Tên link cần ít nhất 3 ký tự."; return; }
+  const toName = mkSlug.value.trim();
+  if (!toName) { mkMsg.textContent = "Bạn nhập tên người nhận nhé."; return; }
+  const slug = toSlug(toName);
   mkCreate.disabled = true;
   try {
-    if (slug) {
-      mkMsg.textContent = "Đang kiểm tra tên link...";
-      if (!(await rpc("xmas_slug_free", { p_slug: slug }))) {
-        mkMsg.textContent = `Tên link "${slug}" đã có người dùng, bạn chọn tên khác nhé.`;
-        mkCreate.disabled = false; return;
-      }
-    }
     const folder = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
     const paths = [];
     for (let i = 0; i < mkPhotos.length; i++) {
@@ -770,6 +772,7 @@ mkCreate.addEventListener("click", async () => {
       p_love_text: document.getElementById("mkLove").value.trim(),
       p_photos: paths,
       p_slug: slug || null,
+      p_to_name: toName,
     });
     if (typeof id !== "string") throw new Error("create");
     const link = location.origin + location.pathname + "?c=" + id;
@@ -778,9 +781,7 @@ mkCreate.addEventListener("click", async () => {
     document.getElementById("mkResult").hidden = false;
     mkMsg.textContent = "";
   } catch (err) {
-    mkMsg.textContent = String(err.message).includes("SLUG_TAKEN")
-      ? "Tên link vừa có người lấy mất, bạn chọn tên khác rồi bấm Tạo link lại nhé."
-      : "Có lỗi khi tạo thiệp, bạn kiểm tra mạng rồi thử lại nhé.";
+    mkMsg.textContent = "Có lỗi khi tạo thiệp, bạn kiểm tra mạng rồi thử lại nhé.";
   }
   mkCreate.disabled = false;
 });
