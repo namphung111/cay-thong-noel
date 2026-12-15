@@ -26,6 +26,13 @@ Mỗi lần chạm chuyển sang cảnh tiếp theo:
 
 **Đổi chữ trên trái tim:** sửa dòng `const LOVE_TEXT = "I LOVE YOU 💗";` trong `index.html`.
 
+## Tạo thiệp cho bạn bè (không cần biết code)
+1. Mở link trang, ở màn hình hộp quà bấm **✨ Tạo thiệp của bạn**.
+2. Chọn ảnh (1–12 ảnh), gõ lời chúc và chữ trên trái tim, bấm **Tạo link**.
+3. Bấm **Sao chép link** hoặc **Chia sẻ** để gửi cho mọi người. Ai mở link cũng thấy đúng ảnh và lời chúc đó.
+
+Ảnh được lưu trên Supabase (bucket `xmas-cards`, bảng `xmas_cards`), mỗi ảnh tối đa 1 MB, ảnh tự thu nhỏ trước khi tải lên.
+
 ## Nhạc nền
 Trang chọn nhạc theo thứ tự:
 1. **`music.mp3`** đặt cùng thư mục với `index.html`: phát trọn bài, lặp lại, không cần mạng. (Gửi qua điện thoại thì gửi kèm file này.)
