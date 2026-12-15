@@ -85,6 +85,41 @@
   }
   #start .gift { font-size: 5rem; animation: bounce 1.2s ease-in-out infinite; }
   #start p { font-size: 1.2rem; font-style: italic; opacity: .85; }
+  .makeBtn {
+    margin-top: 18px; background: rgba(233,185,73,.15); border: 1px solid rgba(233,185,73,.6);
+    color: #ffd98a; padding: 10px 18px; border-radius: 22px; font: italic 1rem Georgia, serif; cursor: pointer;
+  }
+  #maker {
+    position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.8);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+    font-family: Georgia, serif; color: #ffe9b8;
+  }
+  #maker[hidden] { display: none; }
+  #maker .panel {
+    width: min(440px, 100%); max-height: 92vh; overflow-y: auto;
+    background: #1a0c0c; border: 1px solid #e9b949; border-radius: 14px; padding: 18px;
+    box-shadow: 0 0 40px rgba(233,185,73,.35);
+  }
+  #maker h2 { margin: 0 0 12px; color: #ff4a4a; font-style: italic; text-align: center; }
+  #maker label { display: block; margin: 12px 0 4px; font-size: .95rem; }
+  #maker input:not([type=file]) {
+    display: block; width: 100%; margin-top: 6px; padding: 10px; font-size: 16px;
+    border-radius: 8px; border: 1px solid #6b4a1f; background: #000; color: #fff;
+  }
+  #maker .pick {
+    text-align: center; padding: 14px; border: 1px dashed #e9b949; border-radius: 10px; cursor: pointer;
+  }
+  #mkThumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  #mkThumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; border: 2px solid #e9b949; }
+  #maker .row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+  #maker button, #mkOpen {
+    flex: 1; padding: 11px; border-radius: 10px; border: 0; font: bold 1rem Georgia, serif;
+    background: #e9b949; color: #2a1200; cursor: pointer; text-align: center; text-decoration: none;
+  }
+  #maker button.ghost { background: transparent; color: #ffd98a; border: 1px solid #6b4a1f; }
+  #maker button:disabled { opacity: .5; }
+  #mkMsg { min-height: 1.2em; margin: 10px 0 0; font-size: .9rem; color: #ffb3b3; }
+  #mkResult p { margin: 14px 0 0; }
   body.started #start { opacity: 0; pointer-events: none; }
   @keyframes bounce { 50% { transform: translateY(-14px) rotate(-6deg); } }
 
@@ -125,6 +160,38 @@
 <div id="start">
   <div class="gift">🎁</div>
   <p>Chạm để mở quà</p>
+  <button id="makeBtn" class="makeBtn">✨ Tạo thiệp của bạn</button>
+</div>
+
+<!-- Khung tạo thiệp: chọn ảnh + lời chúc, bấm tạo là có link gửi bạn bè -->
+<div id="maker" hidden>
+  <div class="panel">
+    <h2>Tạo thiệp của bạn</h2>
+    <label class="pick">📷 Chọn ảnh (1 đến 12 ảnh)
+      <input type="file" id="mkFiles" accept="image/*" multiple hidden />
+    </label>
+    <div id="mkThumbs"></div>
+    <label>Lời chúc dưới cây thông
+      <input id="mkWish" maxlength="120" placeholder="Chúc bạn một mùa Giáng sinh an lành ✨" />
+    </label>
+    <label>Chữ trên trái tim
+      <input id="mkLove" maxlength="40" placeholder="I LOVE YOU 💗" />
+    </label>
+    <p id="mkMsg"></p>
+    <div class="row">
+      <button id="mkCancel" class="ghost">Đóng</button>
+      <button id="mkCreate">Tạo link</button>
+    </div>
+    <div id="mkResult" hidden>
+      <p>Thiệp của bạn đã sẵn sàng! Gửi link này cho mọi người:</p>
+      <input id="mkLink" readonly />
+      <div class="row">
+        <button id="mkCopy">Sao chép link</button>
+        <button id="mkShare">Chia sẻ</button>
+        <a id="mkOpen" href="#">Xem thiệp</a>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -250,7 +317,34 @@ function loadSavedPhotos() {
   saved.forEach(src => { const img = new Image(); img.src = src; addPhoto(img, src); });
   return true;
 }
-if (!loadSavedPhotos()) loadDefaultPhotos();
+// Kho lưu thiệp (Supabase). Khóa "anon" là khóa công khai, chỉ gọi được 2 hàm tạo/đọc thiệp.
+const SB_URL = "https://mglwgpkcdlzuotnhmmqy.supabase.co";
+const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1nbHdncGtjZGx6dW90bmhtbXF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNDUzMTksImV4cCI6MjExMjgyMTMxOX0.C14JHVDmBtaU7SzESDABmyfVReW5MnbkRJNGPHVCSMI";
+const SB_HEAD = { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY };
+const cardId = new URLSearchParams(location.search).get("c");
+
+async function loadCard(id) {
+  try {
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/get_xmas_card`, {
+      method: "POST", headers: { ...SB_HEAD, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_id: id }),
+    });
+    const rows = await r.json();
+    if (!r.ok || !rows.length) throw new Error("not found");
+    const c = rows[0];
+    if (c.wish) document.getElementById("wish").textContent = c.wish;
+    if (c.love_text) document.getElementById("love").textContent = c.love_text;
+    photos.length = 0;
+    c.photos.forEach(path => {
+      const img = new Image();
+      const src = `${SB_URL}/storage/v1/object/public/xmas-cards/${path}`;
+      img.src = src; addPhoto(img, src);
+    });
+    document.getElementById("pickBtn").style.display = "none";   // thiệp người khác gửi: không đổi ảnh
+  } catch { loadDefaultPhotos(); }
+}
+if (cardId) loadCard(cardId);
+else if (!loadSavedPhotos()) loadDefaultPhotos();
 
 // Thu nhỏ ảnh người dùng chọn (để lưu lại được trong trình duyệt)
 function shrinkImage(file) {
@@ -455,7 +549,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-loveEl.textContent = LOVE_TEXT;
+if (!loveEl.textContent) loveEl.textContent = LOVE_TEXT;
 canvas.addEventListener("pointerdown", (e) => {
   if (!started) return;
   dragging = true; dragMoved = false;
@@ -595,6 +689,79 @@ const btn = document.getElementById("musicBtn");
 btn.addEventListener("click", () => musicOn ? stopMusic() : startMusic());
 
 // Trình duyệt chỉ cho phát nhạc sau khi người dùng chạm, nên có màn "mở quà"
+/* ======================= TẠO THIỆP ======================= */
+const maker = document.getElementById("maker");
+const mkFiles = document.getElementById("mkFiles"), mkThumbs = document.getElementById("mkThumbs");
+const mkMsg = document.getElementById("mkMsg"), mkCreate = document.getElementById("mkCreate");
+let mkPhotos = [];   // ảnh đã thu nhỏ (data URL)
+
+document.getElementById("makeBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  maker.hidden = false;
+});
+maker.addEventListener("click", (e) => e.stopPropagation());
+document.getElementById("mkCancel").addEventListener("click", () => { maker.hidden = true; });
+
+mkFiles.addEventListener("change", async () => {
+  const files = [...mkFiles.files].slice(0, MAX_PHOTOS);
+  if (!files.length) return;
+  mkMsg.textContent = "Đang xử lý ảnh...";
+  mkPhotos = (await Promise.all(files.map(shrinkImage))).filter(Boolean);
+  mkThumbs.innerHTML = "";
+  mkPhotos.forEach(src => { const im = document.createElement("img"); im.src = src; mkThumbs.appendChild(im); });
+  mkMsg.textContent = mkFiles.files.length > MAX_PHOTOS ? `Chỉ lấy ${MAX_PHOTOS} ảnh đầu tiên.` : "";
+  mkFiles.value = "";
+});
+
+mkCreate.addEventListener("click", async () => {
+  if (!mkPhotos.length) { mkMsg.textContent = "Bạn hãy chọn ít nhất 1 ảnh nhé."; return; }
+  mkCreate.disabled = true;
+  try {
+    const folder = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+    const paths = [];
+    for (let i = 0; i < mkPhotos.length; i++) {
+      mkMsg.textContent = `Đang tải ảnh ${i + 1}/${mkPhotos.length}...`;
+      const blob = await (await fetch(mkPhotos[i])).blob();
+      const path = `${folder}/${i + 1}.jpg`;
+      const r = await fetch(`${SB_URL}/storage/v1/object/xmas-cards/${path}`, {
+        method: "POST", headers: { ...SB_HEAD, "Content-Type": "image/jpeg" }, body: blob,
+      });
+      if (!r.ok) throw new Error("upload " + r.status);
+      paths.push(path);
+    }
+    mkMsg.textContent = "Đang tạo link...";
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/create_xmas_card`, {
+      method: "POST", headers: { ...SB_HEAD, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        p_wish: document.getElementById("mkWish").value.trim(),
+        p_love_text: document.getElementById("mkLove").value.trim(),
+        p_photos: paths,
+      }),
+    });
+    const id = await r.json();
+    if (!r.ok || typeof id !== "string") throw new Error("create");
+    const link = location.origin + location.pathname + "?c=" + id;
+    document.getElementById("mkLink").value = link;
+    document.getElementById("mkOpen").href = link;
+    document.getElementById("mkResult").hidden = false;
+    mkMsg.textContent = "";
+  } catch (err) {
+    mkMsg.textContent = "Có lỗi khi tạo thiệp, bạn kiểm tra mạng rồi thử lại nhé.";
+  }
+  mkCreate.disabled = false;
+});
+
+document.getElementById("mkCopy").addEventListener("click", async () => {
+  const el = document.getElementById("mkLink");
+  try { await navigator.clipboard.writeText(el.value); } catch { el.select(); document.execCommand("copy"); }
+  document.getElementById("mkCopy").textContent = "Đã sao chép ✓";
+});
+document.getElementById("mkShare").addEventListener("click", async () => {
+  const url = document.getElementById("mkLink").value;
+  if (navigator.share) { try { await navigator.share({ title: "Merry Christmas 🎄", url }); } catch {} }
+  else document.getElementById("mkCopy").click();
+});
+
 document.getElementById("start").addEventListener("click", () => {
   started = true; startTime = performance.now();
   document.body.dataset.mode = "tree";
